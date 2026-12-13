@@ -175,12 +175,12 @@ function App() {
 function ApiGuide({ slug }: { slug: string }) {
   return <section className="space-y-4 wrap-anywhere">
     <h1 className="text-2xl font-semibold">客户端 API</h1>
-    <p className="text-sm text-muted-foreground">以下接口可公开读取。请将 {'{version}'} 替换为经过 URL 编码的版本标识。</p>
+    <p className="text-sm text-muted-foreground">以下接口可公开读取。版本和变体分别进行 URL 编码。省略 ?variant=windows-x64 时只查询 default。</p>
     <dl className="divide-y border-y text-sm">
       {Object.entries({ latest: '最新清单', 'versions/{version}': '指定版本清单', 'download/{version}': '下载跳转 · 301', 'blockmap/{version}': '分块清单跳转 · 301' }).map(([path, name]) =>
-        <div key={path} className="grid gap-1 py-3"><dt>{name}</dt><dd><code>GET /r/{slug}/{path}</code></dd></div>)}
+        <div key={path} className="grid gap-1 py-3"><dt>{name}</dt><dd><code>GET /r/{slug}/{path}?variant=windows-x64</code></dd></div>)}
     </dl>
-    <p className="text-sm leading-6 text-muted-foreground">清单包含版本、发布时间和下载信息。请直接使用清单中的相对路径。资源或可用版本不存在时返回 404。分块清单未配置时也会返回 404，可改用同版本的完整下载。</p>
+    <p className="text-sm leading-6 text-muted-foreground">每个变体独立取未撤回的最大序号。清单包含版本、变体、发布时间和下载信息。请直接使用清单中的相对路径。资源、版本或变体不可用时返回 404。分块清单未配置时也会返回 404，可改用同一变体、同一版本的完整下载。</p>
   </section>
 }
 

@@ -65,6 +65,7 @@ func TestManifestLifecycle(test *testing.T) {
 	created := suite.call(suite.public, "POST", configPath, token, first, 201)
 	original, oldTag := suite.readManifest(latest, "", 200)
 	if !reflect.DeepEqual(original, map[string]any{
+		"variant": "default",
 		"version": first.Version, "published_at": created["published_at"],
 		"download": map[string]any{"url": "/r/config/download/r99"},
 	}) {
@@ -77,6 +78,7 @@ func TestManifestLifecycle(test *testing.T) {
 	current, tag := suite.readManifest(latest, oldTag, 200)
 	byVersion, pinnedTag := suite.readManifest(pinned, "", 200)
 	if tag == oldTag || pinnedTag != tag || !reflect.DeepEqual(current, byVersion) || !reflect.DeepEqual(current, map[string]any{
+		"variant": "default",
 		"version": next.Version, "published_at": created["published_at"],
 		"download": map[string]any{"url": "/r/config/download/v2%2Bbuild.7", "size": float64(0), "sha256": strings.ToLower(next.SHA256)},
 		"blockmap": map[string]any{"url": "/r/config/blockmap/v2%2Bbuild.7"},

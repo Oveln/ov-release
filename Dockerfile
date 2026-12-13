@@ -15,7 +15,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 
 FROM scratch
 ARG REVISION=local
-LABEL org.opencontainers.image.revision=$REVISION org.opencontainers.image.licenses=MIT
+LABEL org.opencontainers.image.revision=$REVISION org.opencontainers.image.licenses=MIT \
+      org.opencontainers.image.source="https://github.com/Oveln/ov-release"
 COPY --from=backend /ov-release /ov-release
 COPY --from=backend --chown=65532:65532 /db /data/db
 COPY --from=frontend /src/web/dist /web/dist

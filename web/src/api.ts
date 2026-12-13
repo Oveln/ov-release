@@ -1,6 +1,7 @@
 export type Resource = { slug: string; name: string; has_token: boolean }
 export type Release = {
   version: string
+  variant: string
   sequence: number
   download_url: string
   size?: number
@@ -8,6 +9,7 @@ export type Release = {
   blockmap_url?: string
   published_at: string
   revoked_at?: string
+  version_revoked_at?: string
 }
 
 export const resourcesPath = '/api/admin/resources'

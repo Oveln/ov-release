@@ -152,9 +152,8 @@ func TestExistingReleasesWithoutBlockmap(test *testing.T) {
 		test.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := db.Exec(`ALTER TABLE releases DROP COLUMN blockmap_url;
-		ALTER TABLE releases DROP COLUMN size;
-		ALTER TABLE releases DROP COLUMN sha256;
+	if _, err := db.Exec(`DROP TABLE variants; DROP TABLE releases;
+		CREATE TABLE releases(resource TEXT,version TEXT,sequence INTEGER,download_url TEXT,published_at TEXT,revoked_at TEXT);
 		INSERT INTO resources(slug,name) VALUES('config','配置文件');
 		INSERT INTO releases(resource,version,sequence,download_url,published_at)
 		VALUES('config','r1',1,'https://example.org/legacy','2026-12-01T00:00:00Z')`); err != nil {
@@ -168,7 +167,7 @@ func TestExistingReleasesWithoutBlockmap(test *testing.T) {
 	suite.download("config", "r1", "https://example.org/legacy")
 	suite.redirect("config", "blockmap", "r1", "")
 	result := suite.call(suite.public, "GET", "/r/config/latest", "", nil, 200)
-	if len(result) != 3 || result["published_at"] != "2026-12-01T00:00:00Z" || len(result["download"].(map[string]any)) != 1 {
+	if len(result) != 4 || result["variant"] != "default" || result["published_at"] != "2026-12-01T00:00:00Z" || len(result["download"].(map[string]any)) != 1 {
 		test.Fatal(result)
 	}
 }
@@ -287,10 +286,11 @@ func TestConcurrentReplay(test *testing.T) {
 	password, _ := newSecret()
 	suite := start(test, filepath.Join(test.TempDir(), "test.db"), password)
 	token, _ := suite.setup(password)
-	statuses := make(chan int, 12)
-	for index := range 12 {
+	statuses := make(chan int, 24)
+	for index := range 24 {
 		go func() {
-			data, _ := json.Marshal(publication{Version: "r1", DownloadURL: fmt.Sprintf("https://example.org/%d", index%2), Sequence: 1})
+			variant := []variantName{"windows-x64", "linux-arm64", "default"}[index%3]
+			data, _ := json.Marshal(publication{Version: "r1", Variant: variant, DownloadURL: fmt.Sprintf("https://example.org/%d", index%2), Sequence: 1})
 			req, _ := http.NewRequest("POST", suite.URL+configPath, bytes.NewReader(data))
 			req.Header.Set("Authorization", "Bearer "+token)
 			req.Header.Set("Content-Type", "application/json")
@@ -304,10 +304,10 @@ func TestConcurrentReplay(test *testing.T) {
 		}()
 	}
 	counts := map[int]int{}
-	for range 12 {
+	for range 24 {
 		counts[<-statuses]++
 	}
-	if counts[201] != 1 || counts[200] != 5 || counts[409] != 6 {
+	if counts[201] != 3 || counts[200] != 9 || counts[409] != 12 {
 		test.Fatal(counts)
 	}
 	test.Log(counts)

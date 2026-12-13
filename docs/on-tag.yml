@@ -5,15 +5,20 @@ on:
 permissions: {}
 jobs:
   publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [default, windows-x64, linux-arm64, macos-arm64]
     uses: ./.github/workflows/publish-resource.yml
     with:
       resource: city-data
       version: ${{ github.ref_name }}
+      variant: ${{ matrix.variant }}
       sequence: ${{ fromJSON(github.run_number) }}
-      download_url: https://cdn.example.org/city-data/${{ github.ref_name }}/full
+      download_url: https://cdn.example.org/city-data/${{ github.ref_name }}/${{ matrix.variant }}/full
       size: ''
       sha256: ''
-      blockmap_url: https://cdn.example.org/city-data/${{ github.ref_name }}/blocks
+      blockmap_url: https://cdn.example.org/city-data/${{ github.ref_name }}/${{ matrix.variant }}/blocks
     secrets:
       OV_RELEASE_URL: ${{ secrets.OV_RELEASE_URL }}
       OV_RELEASE_TOKEN: ${{ secrets.OV_RELEASE_TOKEN }}

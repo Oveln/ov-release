@@ -8,6 +8,10 @@ on:
       version:
         required: true
         type: string
+      variant:
+        required: false
+        type: string
+        default: default
       sequence:
         required: true
         type: number
@@ -45,6 +49,7 @@ jobs:
           TOKEN: ${{ secrets.OV_RELEASE_TOKEN }}
           RESOURCE: ${{ inputs.resource }}
           VERSION: ${{ inputs.version }}
+          VARIANT: ${{ inputs.variant }}
           SEQUENCE: ${{ inputs.sequence }}
           DOWNLOAD_URL: ${{ inputs.download_url }}
           BLOCKMAP_URL: ${{ inputs.blockmap_url }}
@@ -54,6 +59,7 @@ jobs:
           set -euo pipefail
           [[ "$ENDPOINT" == https://* && -n "$TOKEN" ]]
           [[ "$RESOURCE" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]
+          [[ "$VARIANT" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ ]]
           if [[ -n "$SIZE" ]] && { [[ ! "$SIZE" =~ ^[0-9]{1,16}$ ]] || (( 10#$SIZE > 9007199254740991 )); }; then
             echo 'size 必须是 0 至 9007199254740991 的整数字节数' >&2
             exit 1
@@ -62,10 +68,10 @@ jobs:
             echo 'sha256 必须是 64 位十六进制摘要' >&2
             exit 1
           }
-          payload=$(jq -cn --arg version "$VERSION" --argjson sequence "$SEQUENCE" \
+          payload=$(jq -cn --arg version "$VERSION" --arg variant "$VARIANT" --argjson sequence "$SEQUENCE" \
             --arg download_url "$DOWNLOAD_URL" --arg blockmap_url "$BLOCKMAP_URL" \
             --arg size "$SIZE" --arg sha256 "$SHA256" \
-            '{version: $version, sequence: $sequence, download_url: $download_url, blockmap_url: $blockmap_url}
+            '{version: $version, variant: $variant, sequence: $sequence, download_url: $download_url, blockmap_url: $blockmap_url}
              + (if $size == "" then {} else {size: ($size | tonumber)} end)
              + (if $sha256 == "" then {} else {sha256: $sha256} end)')
           status=$(curl --silent --show-error --proto '=https' --connect-timeout 10 --max-time 30 \
@@ -74,6 +80,6 @@ jobs:
             --data "$payload" "${ENDPOINT%/}/api/v1/resources/$RESOURCE/releases")
           case "$status" in
             200|201) echo "发布成功 HTTP $status" ;;
-            409) echo '版本或序号冲突，或此版本已撤回' >&2; exit 1 ;;
+            409) echo '版本、序号或变体冲突，或该版本或变体已撤回' >&2; exit 1 ;;
             *) echo "发布失败 HTTP $status" >&2; exit 1 ;;
           esac

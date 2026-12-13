@@ -29,10 +29,16 @@ CREATE TABLE IF NOT EXISTS resources (
 CREATE TABLE IF NOT EXISTS releases (
     resource TEXT NOT NULL REFERENCES resources(slug),
     version TEXT NOT NULL, sequence INTEGER NOT NULL CHECK(sequence>0),
+    revoked_at TEXT,
+    PRIMARY KEY(resource, version), UNIQUE(resource, sequence)
+);
+CREATE TABLE IF NOT EXISTS variants (
+    resource TEXT NOT NULL, version TEXT NOT NULL, variant TEXT NOT NULL,
     download_url TEXT NOT NULL, blockmap_url TEXT NOT NULL DEFAULT '',
     size INTEGER, sha256 TEXT NOT NULL DEFAULT '',
     published_at TEXT NOT NULL, revoked_at TEXT,
-    PRIMARY KEY(resource, version), UNIQUE(resource, sequence)
+    PRIMARY KEY(resource, version, variant),
+    FOREIGN KEY(resource, version) REFERENCES releases(resource, version)
 );`
 
 type server struct {
@@ -63,13 +69,13 @@ func openStore(path, password string) (*sql.DB, error) {
 	return db, nil
 }
 
-func initialize(db *sql.DB, password string) error {
-	tx, err := db.Begin()
-	if err != nil {
+func migrate(tx *sql.Tx) error {
+	var legacy bool
+	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM pragma_table_info('releases') WHERE name='download_url')`).Scan(&legacy); err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(schema); err != nil {
+	if !legacy {
+		_, err := tx.Exec(schema)
 		return err
 	}
 	for _, column := range []struct{ name, definition string }{
@@ -86,6 +92,29 @@ func initialize(db *sql.DB, password string) error {
 				return err
 			}
 		}
+	}
+	if _, err := tx.Exec(`ALTER TABLE releases RENAME TO legacy_releases`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(schema); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`INSERT INTO releases(resource,version,sequence,revoked_at)
+		SELECT resource,version,sequence,revoked_at FROM legacy_releases;
+		INSERT INTO variants(resource,version,variant,download_url,blockmap_url,size,sha256,published_at,revoked_at)
+		SELECT resource,version,'default',download_url,blockmap_url,size,sha256,published_at,revoked_at FROM legacy_releases;
+		DROP TABLE legacy_releases`)
+	return err
+}
+
+func initialize(db *sql.DB, password string) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := migrate(tx); err != nil {
+		return err
 	}
 	var exists bool
 	if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM admin)").Scan(&exists); err != nil {
@@ -157,6 +186,7 @@ func (app *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/resources/{resource}/releases", app.admin(app.history))
 	mux.HandleFunc("POST /api/admin/resources/{resource}/releases", app.admin(app.publish(false)))
 	mux.HandleFunc("POST /api/admin/resources/{resource}/releases/{version}/revoke", app.admin(app.revoke))
+	mux.HandleFunc("POST /api/admin/resources/{resource}/releases/{version}/variants/{variant}/revoke", app.admin(app.revoke))
 	mux.HandleFunc("POST /api/v1/resources/{resource}/releases", app.publish(true))
 	mux.HandleFunc("GET /api/v1/resources/{resource}/latest", app.latest)
 	mux.HandleFunc("GET /api/v1/resources/{resource}/download/{version}", app.redirect(false))
