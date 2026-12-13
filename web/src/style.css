@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --breakpoint-split: 44rem;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-sans: "Noto Sans SC", system-ui, sans-serif;
+  --color-primary: var(--color-foreground);
+  --color-primary-foreground: var(--color-background);
+  --color-secondary: var(--color-accent);
+  --color-secondary-foreground: var(--color-foreground);
+  --color-background: light-dark(#fff, #101010);
+  --color-foreground: light-dark(#151515, #fafafa);
+  --color-border: light-dark(#e6e6e6, #333);
+  --color-input: light-dark(#919191, #737373);
+  --color-ring: var(--color-foreground);
+  --color-accent: light-dark(#f5f5f5, #222);
+  --color-accent-foreground: var(--color-foreground);
+  --color-destructive: light-dark(#b42328, #ff9898);
+  --color-muted-foreground: light-dark(#686868, #aeaeae);
+  --color-card: var(--color-background);
+  --color-card-foreground: var(--color-foreground);
+}
+
+@layer base {
+  :root { color-scheme: light dark; }
+  :root:has(meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
+  :root:has(meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+  * { border-color: var(--color-border); }
+  body { @apply bg-background text-foreground antialiased; }
+  button:enabled { cursor: pointer; }
+  label { @apply grid min-w-0 gap-2 text-sm font-medium; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  @media (forced-colors: active) {
+    :focus-visible, [aria-current="true"] { outline: 2px solid Highlight !important; }
+  }
+}
+
+@layer components {
+  .shell { @apply mx-auto w-full max-w-5xl px-5 sm:px-8; }
+  .eyebrow { @apply font-mono text-xs tracking-wider text-muted-foreground; }
+  .text-link { @apply inline-flex items-center gap-1 py-2 text-sm text-muted-foreground hover:text-foreground hover:underline underline-offset-4; }
+  .notice { @apply my-4 rounded-md bg-accent px-4 py-3 text-sm wrap-anywhere; }
+}

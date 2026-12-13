@@ -1,0 +1,19 @@
+name: Publish city data on tag
+on:
+  push:
+    tags: ['*']
+permissions: {}
+jobs:
+  publish:
+    uses: ./.github/workflows/publish-resource.yml
+    with:
+      resource: city-data
+      version: ${{ github.ref_name }}
+      sequence: ${{ fromJSON(github.run_number) }}
+      download_url: https://cdn.example.org/city-data/${{ github.ref_name }}/full
+      size: ''
+      sha256: ''
+      blockmap_url: https://cdn.example.org/city-data/${{ github.ref_name }}/blocks
+    secrets:
+      OV_RELEASE_URL: ${{ secrets.OV_RELEASE_URL }}
+      OV_RELEASE_TOKEN: ${{ secrets.OV_RELEASE_TOKEN }}

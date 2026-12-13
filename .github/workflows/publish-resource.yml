@@ -1,0 +1,79 @@
+name: Publish resource
+on:
+  workflow_call:
+    inputs:
+      resource:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      sequence:
+        required: true
+        type: number
+      download_url:
+        required: true
+        type: string
+      blockmap_url:
+        required: false
+        type: string
+        default: ''
+      size:
+        required: false
+        type: string
+        default: ''
+      sha256:
+        required: false
+        type: string
+        default: ''
+    secrets:
+      OV_RELEASE_URL:
+        required: true
+      OV_RELEASE_TOKEN:
+        required: true
+
+permissions: {}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Register immutable resource version
+        shell: bash
+        env:
+          ENDPOINT: ${{ secrets.OV_RELEASE_URL }}
+          TOKEN: ${{ secrets.OV_RELEASE_TOKEN }}
+          RESOURCE: ${{ inputs.resource }}
+          VERSION: ${{ inputs.version }}
+          SEQUENCE: ${{ inputs.sequence }}
+          DOWNLOAD_URL: ${{ inputs.download_url }}
+          BLOCKMAP_URL: ${{ inputs.blockmap_url }}
+          SIZE: ${{ inputs.size }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$ENDPOINT" == https://* && -n "$TOKEN" ]]
+          [[ "$RESOURCE" =~ ^[a-z0-9][a-z0-9-]{0,63}$ ]]
+          if [[ -n "$SIZE" ]] && { [[ ! "$SIZE" =~ ^[0-9]{1,16}$ ]] || (( 10#$SIZE > 9007199254740991 )); }; then
+            echo 'size 必须是 0 至 9007199254740991 的整数字节数' >&2
+            exit 1
+          fi
+          [[ -z "$SHA256" || "$SHA256" =~ ^[0-9a-fA-F]{64}$ ]] || {
+            echo 'sha256 必须是 64 位十六进制摘要' >&2
+            exit 1
+          }
+          payload=$(jq -cn --arg version "$VERSION" --argjson sequence "$SEQUENCE" \
+            --arg download_url "$DOWNLOAD_URL" --arg blockmap_url "$BLOCKMAP_URL" \
+            --arg size "$SIZE" --arg sha256 "$SHA256" \
+            '{version: $version, sequence: $sequence, download_url: $download_url, blockmap_url: $blockmap_url}
+             + (if $size == "" then {} else {size: ($size | tonumber)} end)
+             + (if $sha256 == "" then {} else {sha256: $sha256} end)')
+          status=$(curl --silent --show-error --proto '=https' --connect-timeout 10 --max-time 30 \
+            --retry 4 --retry-connrefused --retry-max-time 150 --output /dev/null --write-out '%{http_code}' \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            --data "$payload" "${ENDPOINT%/}/api/v1/resources/$RESOURCE/releases")
+          case "$status" in
+            200|201) echo "发布成功 HTTP $status" ;;
+            409) echo '版本或序号冲突，或此版本已撤回' >&2; exit 1 ;;
+            *) echo "发布失败 HTTP $status" >&2; exit 1 ;;
+          esac

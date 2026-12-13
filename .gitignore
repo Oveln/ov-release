@@ -1,0 +1,15 @@
+.env
+.env.*
+secrets/
+*.pem
+*.key
+*.sqlite*
+*.db-*
+.DS_Store
+compose.override.*
+*.db
+node_modules/
+dist/
+data/
+.local/
+*.tsbuildinfo
